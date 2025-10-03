@@ -311,64 +311,100 @@ const BUNDLES = {
 
 function getBasket() {
   const basket = localStorage.getItem("basket");
-  return basket ? JSON.parse(basket) : [];
+  return basket ? JSON.parse(basket) : {};
 }
 
-function addToBasket(product) {
+function addToBasket(product, quantity = 1) {
   // Check if product is in stock before adding to basket
   if (!INVENTORY.isInStock(product)) {
     INVENTORY.showInventoryNotification(`❌ ${PRODUCTS[product]?.name || product} is out of stock!`);
     return false;
   }
 
-  // Reduce stock and add to basket
-  if (INVENTORY.reduceStock(product)) {
-    const basket = getBasket();
-    basket.push(product);
-    localStorage.setItem("basket", JSON.stringify(basket));
-    INVENTORY.showInventoryNotification(`✅ ${PRODUCTS[product]?.name || product} added to basket!`);
-    return true;
-  } else {
-    INVENTORY.showInventoryNotification(`❌ Unable to add ${PRODUCTS[product]?.name || product} to basket`);
+  // Check if we have enough stock for the requested quantity
+  const currentStock = INVENTORY.getStock(product);
+  const basket = getBasket();
+  const currentQuantity = basket[product] || 0;
+  const totalNeeded = currentQuantity + quantity;
+  
+  if (totalNeeded > currentStock) {
+    INVENTORY.showInventoryNotification(`❌ Not enough ${PRODUCTS[product]?.name || product} in stock! Only ${currentStock} available.`);
     return false;
   }
+
+  // Add to basket (no stock reduction yet - will be done at checkout)
+  basket[product] = (basket[product] || 0) + quantity;
+  localStorage.setItem("basket", JSON.stringify(basket));
+  INVENTORY.showInventoryNotification(`✅ ${quantity} ${PRODUCTS[product]?.name || product}${quantity > 1 ? 's' : ''} added to basket!`);
+  return true;
 }
 
 function clearBasket() {
   localStorage.removeItem("basket");
 }
 
+function updateBasketQuantity(product, newQuantity) {
+  const basket = getBasket();
+  
+  if (newQuantity <= 0) {
+    // Remove item from basket
+    delete basket[product];
+  } else {
+    // Check stock availability
+    const currentStock = INVENTORY.getStock(product);
+    if (newQuantity > currentStock) {
+      INVENTORY.showInventoryNotification(`❌ Not enough ${PRODUCTS[product]?.name || product} in stock! Only ${currentStock} available.`);
+      return false;
+    }
+    basket[product] = newQuantity;
+  }
+  
+  localStorage.setItem("basket", JSON.stringify(basket));
+  return true;
+}
+
+function removeFromBasket(product) {
+  return updateBasketQuantity(product, 0);
+}
+
 function addBundle(bundleId) {
   const bundle = BUNDLES[bundleId];
   if (bundle) {
     // Check if all products in bundle are in stock
-    const unavailableProducts = bundle.products.filter(productId => !INVENTORY.isInStock(productId));
-    
-    if (unavailableProducts.length > 0) {
-      const productNames = unavailableProducts.map(id => PRODUCTS[id]?.name || id).join(', ');
+    const basket = getBasket();
+    let canAddBundle = true;
+    const unavailableProducts = [];
+
+    // Check each product in the bundle
+    bundle.products.forEach(productId => {
+      const currentQuantity = basket[productId] || 0;
+      const currentStock = INVENTORY.getStock(productId);
+      
+      if (currentQuantity + 1 > currentStock) {
+        canAddBundle = false;
+        unavailableProducts.push(PRODUCTS[productId]?.name || productId);
+      }
+    });
+
+    if (!canAddBundle) {
+      const productNames = unavailableProducts.join(', ');
       INVENTORY.showInventoryNotification(`❌ Bundle unavailable: ${productNames} out of stock`);
       return false;
     }
 
-    // Reduce stock for all products in bundle
-    let allReduced = true;
+    // Add each product from bundle to basket
     bundle.products.forEach(productId => {
-      if (!INVENTORY.reduceStock(productId)) {
-        allReduced = false;
-      }
+      basket[productId] = (basket[productId] || 0) + 1;
     });
 
-    if (allReduced) {
-      const basket = getBasket();
-      basket.push(`bundle_${bundleId}`);
-      localStorage.setItem("basket", JSON.stringify(basket));
-      renderBasketIndicator();
-      INVENTORY.showInventoryNotification(`✅ ${bundle.name} bundle added to basket!`);
-      return true;
-    } else {
-      INVENTORY.showInventoryNotification(`❌ Unable to add ${bundle.name} bundle to basket`);
-      return false;
-    }
+    // Add bundle reference for tracking
+    const bundleKey = `bundle_${bundleId}`;
+    basket[bundleKey] = (basket[bundleKey] || 0) + 1;
+
+    localStorage.setItem("basket", JSON.stringify(basket));
+    renderBasketIndicator();
+    INVENTORY.showInventoryNotification(`✅ ${bundle.name} bundle added to basket!`);
+    return true;
   }
   return false;
 }
@@ -379,30 +415,77 @@ function renderBasket() {
   const cartButtonsRow = document.querySelector(".cart-buttons-row");
   if (!basketList) return;
   basketList.innerHTML = "";
-  if (basket.length === 0) {
+  
+  const itemCount = Object.keys(basket).filter(key => !key.startsWith("bundle_")).length;
+  
+  if (itemCount === 0) {
     basketList.innerHTML = "<li>No products in basket.</li>";
     if (cartButtonsRow) cartButtonsRow.style.display = "none";
     return;
   }
-  basket.forEach((item) => {
+
+  // Render individual products with quantities
+  Object.keys(basket).forEach(item => {
     if (item.startsWith("bundle_")) {
+      // Handle bundles separately if needed
       const bundleId = item.replace("bundle_", "");
       const bundle = BUNDLES[bundleId];
-      if (bundle) {
+      if (bundle && basket[item] > 0) {
         const li = document.createElement("li");
-        li.innerHTML = `<span class='basket-emoji'>${bundle.emoji}</span> <span>${bundle.name} Bundle</span>`;
+        li.className = "basket-item bundle-item";
+        li.innerHTML = `
+          <div class="basket-item-content">
+            <span class='basket-emoji'>${bundle.emoji}</span> 
+            <span class="basket-item-name">${bundle.name} Bundle</span>
+            <span class="basket-quantity">x${basket[item]}</span>
+          </div>
+        `;
         basketList.appendChild(li);
       }
     } else {
       const product = PRODUCTS[item];
-      if (product) {
+      if (product && basket[item] > 0) {
         const li = document.createElement("li");
-        li.innerHTML = `<span class='basket-emoji'>${product.emoji}</span> <span>${product.name}</span>`;
+        li.className = "basket-item product-item";
+        li.setAttribute("data-product", item);
+        
+        li.innerHTML = `
+          <div class="basket-item-content">
+            <span class='basket-emoji'>${product.emoji}</span> 
+            <span class="basket-item-name">${product.name}</span>
+          </div>
+          <div class="quantity-controls">
+            <button class="quantity-btn minus-btn" onclick="adjustQuantity('${item}', -1)" aria-label="Decrease quantity">−</button>
+            <span class="quantity-display">${basket[item]}</span>
+            <button class="quantity-btn plus-btn" onclick="adjustQuantity('${item}', 1)" aria-label="Increase quantity">+</button>
+            <button class="remove-btn" onclick="removeFromBasket('${item}')" aria-label="Remove item">🗑️</button>
+          </div>
+        `;
         basketList.appendChild(li);
       }
     }
   });
+  
   if (cartButtonsRow) cartButtonsRow.style.display = "flex";
+}
+
+function adjustQuantity(product, change) {
+  const basket = getBasket();
+  const currentQuantity = basket[product] || 0;
+  const newQuantity = Math.max(0, currentQuantity + change);
+  
+  if (updateBasketQuantity(product, newQuantity)) {
+    renderBasket();
+    renderBasketIndicator();
+    
+    if (newQuantity === 0) {
+      INVENTORY.showInventoryNotification(`🗑️ ${PRODUCTS[product]?.name || product} removed from basket`);
+    } else if (change > 0) {
+      INVENTORY.showInventoryNotification(`➕ Added ${PRODUCTS[product]?.name || product} (Total: ${newQuantity})`);
+    } else {
+      INVENTORY.showInventoryNotification(`➖ Removed ${PRODUCTS[product]?.name || product} (Total: ${newQuantity})`);
+    }
+  }
 }
 
 function renderBasketIndicator() {
@@ -415,8 +498,14 @@ function renderBasketIndicator() {
     indicator.className = "basket-indicator";
     basketLink.appendChild(indicator);
   }
-  if (basket.length > 0) {
-    indicator.textContent = basket.length;
+  
+  // Count total items (sum of all quantities)
+  const totalItems = Object.keys(basket).reduce((total, item) => {
+    return total + (basket[item] || 0);
+  }, 0);
+  
+  if (totalItems > 0) {
+    indicator.textContent = totalItems;
     indicator.style.display = "flex";
   } else {
     indicator.style.display = "none";

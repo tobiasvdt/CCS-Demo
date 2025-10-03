@@ -51,6 +51,14 @@
           Keeps the doctor away (unless you throw it at them).
         </div>
         <div style="margin-top: 1.2rem">
+          <div class="quantity-selector" style="margin-bottom: 1rem; text-align: center;">
+            <label for="quantity" style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Quantity:</label>
+            <div style="display: flex; align-items: center; justify-content: center; gap: 0.5rem;">
+              <button class="quantity-btn minus-btn" onclick="decreaseQuantity()" style="width: 32px; height: 32px;">−</button>
+              <input type="number" id="quantity" value="1" min="1" max="30" style="width: 60px; text-align: center; padding: 0.5rem; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 1.1rem; font-weight: bold;">
+              <button class="quantity-btn plus-btn" onclick="increaseQuantity()" style="width: 32px; height: 32px;">+</button>
+            </div>
+          </div>
           <button
             id="addToBasket"
             class="cart-action-btn"
@@ -65,8 +73,26 @@
     <script src="shop.js"></script>
     <script src="fruit-facts.js"></script>
     <script>
+      function increaseQuantity() {
+        const quantityInput = document.getElementById("quantity");
+        const maxStock = INVENTORY ? INVENTORY.getStock("apple") : 30;
+        const currentQuantity = parseInt(quantityInput.value);
+        if (currentQuantity < maxStock) {
+          quantityInput.value = currentQuantity + 1;
+        }
+      }
+      
+      function decreaseQuantity() {
+        const quantityInput = document.getElementById("quantity");
+        const currentQuantity = parseInt(quantityInput.value);
+        if (currentQuantity > 1) {
+          quantityInput.value = currentQuantity - 1;
+        }
+      }
+      
       document.getElementById("addToBasket").onclick = function () {
-        addToBasket("apple");
+        const quantity = parseInt(document.getElementById("quantity").value);
+        addToBasket("apple", quantity);
       };
       
       // Add facts section
