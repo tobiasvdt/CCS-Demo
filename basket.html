@@ -42,6 +42,22 @@
       </div>
     </header>
     <main id="main-content" role="main">
+      <!-- Visual Basket Representation -->
+      <div class="visual-basket-container">
+        <div class="visual-basket" id="visualBasket">
+          <div class="basket-handle"></div>
+          <div class="basket-body">
+            <div class="basket-fruits" id="basketFruits">
+              <!-- Fruits will be dynamically added here -->
+            </div>
+          </div>
+        </div>
+        <div class="basket-info">
+          <h2>Your Basket Contents</h2>
+          <p>See your fruits in the basket above!</p>
+        </div>
+      </div>
+      
       <div class="content-box">
         <h1>Your Shopping Basket</h1>
         <ul
@@ -65,10 +81,156 @@
     </main>
     <script src="shop.js"></script>
     <script>
+      // Function to render visual basket with fruits
+      function renderVisualBasket() {
+        const basket = getBasket();
+        const basketFruits = document.getElementById("basketFruits");
+        
+        // Clear existing fruits
+        basketFruits.innerHTML = "";
+        
+        // Add fruits to visual basket
+        Object.keys(basket).forEach(item => {
+          if (item.startsWith("bundle_")) {
+            // Handle bundles - add individual fruits
+            const bundleId = item.replace("bundle_", "");
+            const bundle = BUNDLES[bundleId];
+            if (bundle && basket[item] > 0) {
+              // Add each fruit from the bundle
+              bundle.products.forEach(productId => {
+                for (let i = 0; i < basket[item]; i++) {
+                  addFruitToVisualBasket(productId);
+                }
+              });
+            }
+          } else {
+            // Handle individual products
+            const product = PRODUCTS[item];
+            if (product && basket[item] > 0) {
+              for (let i = 0; i < basket[item]; i++) {
+                addFruitToVisualBasket(item);
+              }
+            }
+          }
+        });
+        
+        // Add basket animation if it has items
+        if (Object.keys(basket).length > 0) {
+          document.getElementById("visualBasket").classList.add("has-items");
+        } else {
+          document.getElementById("visualBasket").classList.remove("has-items");
+        }
+      }
+      
+      // Function to add a single fruit to visual basket
+      function addFruitToVisualBasket(productId) {
+        const product = PRODUCTS[productId];
+        if (!product) return;
+        
+        const fruitElement = document.createElement("div");
+        fruitElement.className = "basket-fruit";
+        fruitElement.textContent = product.emoji;
+        fruitElement.setAttribute("data-product", productId);
+        
+        // Random position within basket
+        const randomX = Math.random() * 80 + 10; // 10% to 90% of basket width
+        const randomY = Math.random() * 60 + 20; // 20% to 80% of basket height
+        
+        fruitElement.style.left = randomX + "%";
+        fruitElement.style.top = randomY + "%";
+        
+        // Random rotation
+        const randomRotation = Math.random() * 360;
+        fruitElement.style.transform = `rotate(${randomRotation}deg)`;
+        
+        // Add animation
+        fruitElement.style.opacity = "0";
+        fruitElement.style.transform += " scale(0.5)";
+        
+        document.getElementById("basketFruits").appendChild(fruitElement);
+        
+        // Animate fruit appearance
+        setTimeout(() => {
+          fruitElement.style.transition = "all 0.3s ease";
+          fruitElement.style.opacity = "1";
+          fruitElement.style.transform = `rotate(${randomRotation}deg) scale(1)`;
+        }, 50);
+      }
+      
+      // Function to animate fruit removal
+      function animateFruitRemoval(productId) {
+        const fruits = document.querySelectorAll(`[data-product="${productId}"]`);
+        if (fruits.length > 0) {
+          const fruitToRemove = fruits[fruits.length - 1]; // Remove last fruit
+          fruitToRemove.style.transition = "all 0.3s ease";
+          fruitToRemove.style.transform += " scale(0)";
+          fruitToRemove.style.opacity = "0";
+          
+          setTimeout(() => {
+            if (fruitToRemove.parentNode) {
+              fruitToRemove.parentNode.removeChild(fruitToRemove);
+            }
+          }, 300);
+        }
+      }
+      
+      // Function to animate visual basket changes
+      function animateVisualBasketChange(productId, action) {
+        const visualBasket = document.getElementById("visualBasket");
+        
+        if (action === 'add') {
+          // Add shake animation to basket
+          visualBasket.classList.add('shake');
+          setTimeout(() => {
+            visualBasket.classList.remove('shake');
+          }, 500);
+          
+          // Add a single fruit with drop animation
+          setTimeout(() => {
+            addFruitToVisualBasket(productId);
+          }, 200);
+        } else if (action === 'remove') {
+          // Animate fruit removal
+          animateFruitRemoval(productId);
+        }
+      }
+      
+      // Enhanced clear basket function
+      function clearVisualBasket() {
+        const basketFruits = document.getElementById("basketFruits");
+        const fruits = basketFruits.querySelectorAll(".basket-fruit");
+        
+        fruits.forEach((fruit, index) => {
+          setTimeout(() => {
+            fruit.style.transition = "all 0.3s ease";
+            fruit.style.transform += " scale(0)";
+            fruit.style.opacity = "0";
+            
+            setTimeout(() => {
+              if (fruit.parentNode) {
+                fruit.parentNode.removeChild(fruit);
+              }
+            }, 300);
+          }, index * 50); // Stagger the animations
+        });
+        
+        setTimeout(() => {
+          document.getElementById("visualBasket").classList.remove("has-items");
+        }, fruits.length * 50 + 300);
+      }
+      
+      // Initialize visual basket
       renderBasket();
+      renderVisualBasket();
+      
+      // Enhanced clear basket functionality
       document.getElementById("clearBasket").onclick = function () {
         clearBasket();
-        renderBasket();
+        clearVisualBasket();
+        setTimeout(() => {
+          renderBasket();
+          renderVisualBasket();
+        }, 1000);
       };
     </script>
   </body>

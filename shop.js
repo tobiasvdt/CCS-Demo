@@ -478,6 +478,20 @@ function adjustQuantity(product, change) {
     renderBasket();
     renderBasketIndicator();
     
+    // Update visual basket if on basket page
+    if (typeof renderVisualBasket === 'function') {
+      renderVisualBasket();
+    }
+    
+    // Animate visual basket changes
+    if (typeof animateVisualBasketChange === 'function') {
+      if (change > 0) {
+        animateVisualBasketChange(product, 'add');
+      } else if (newQuantity === 0) {
+        animateVisualBasketChange(product, 'remove');
+      }
+    }
+    
     if (newQuantity === 0) {
       INVENTORY.showInventoryNotification(`🗑️ ${PRODUCTS[product]?.name || product} removed from basket`);
     } else if (change > 0) {

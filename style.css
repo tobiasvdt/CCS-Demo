@@ -1181,3 +1181,181 @@ input[type="text"]:focus {
     font-size: 1.2rem;
   }
 }
+
+/* Visual Basket Styles */
+.visual-basket-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 2rem auto;
+  max-width: 600px;
+  padding: 2rem;
+  background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+  border-radius: 20px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+}
+
+.visual-basket {
+  position: relative;
+  width: 200px;
+  height: 150px;
+  margin-bottom: 2rem;
+  transform-origin: center bottom;
+  transition: all 0.3s ease;
+}
+
+.visual-basket.has-items {
+  animation: basketBounce 2s ease-in-out infinite;
+}
+
+@keyframes basketBounce {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  25% { transform: translateY(-5px) rotate(1deg); }
+  75% { transform: translateY(-2px) rotate(-1deg); }
+}
+
+.basket-handle {
+  position: absolute;
+  top: -15px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 60px;
+  height: 30px;
+  border: 8px solid #8B4513;
+  border-bottom: none;
+  border-radius: 30px 30px 0 0;
+  background: transparent;
+  z-index: 2;
+}
+
+.basket-body {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(135deg, #D2691E 0%, #CD853F 50%, #A0522D 100%);
+  border-radius: 20px 20px 8px 8px;
+  border: 3px solid #8B4513;
+  box-shadow: 
+    inset 0 4px 8px rgba(0, 0, 0, 0.2),
+    0 4px 12px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+}
+
+.basket-fruits {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 10px;
+  box-sizing: border-box;
+}
+
+.basket-fruit {
+  position: absolute;
+  font-size: 2rem;
+  z-index: 3;
+  user-select: none;
+  pointer-events: none;
+  filter: drop-shadow(2px 2px 4px rgba(0, 0, 0, 0.3));
+  transition: all 0.3s ease;
+}
+
+.basket-fruit:hover {
+  transform: scale(1.1) !important;
+  z-index: 10;
+}
+
+.basket-info {
+  text-align: center;
+  color: #495057;
+}
+
+.basket-info h2 {
+  margin: 0 0 0.5rem 0;
+  font-size: 1.8rem;
+  color: #343a40;
+  font-weight: 700;
+}
+
+.basket-info p {
+  margin: 0;
+  font-size: 1.1rem;
+  color: #6c757d;
+  font-style: italic;
+}
+
+/* Empty basket state */
+.visual-basket:not(.has-items) .basket-body {
+  background: linear-gradient(135deg, #e9ecef 0%, #dee2e6 50%, #ced4da 100%);
+  border-color: #adb5bd;
+}
+
+.visual-basket:not(.has-items) .basket-handle {
+  border-color: #adb5bd;
+}
+
+.visual-basket:not(.has-items)::after {
+  content: "🛒";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 3rem;
+  opacity: 0.3;
+  z-index: 1;
+}
+
+/* Responsive design for visual basket */
+@media (max-width: 768px) {
+  .visual-basket-container {
+    margin: 1rem auto;
+    padding: 1.5rem;
+  }
+  
+  .visual-basket {
+    width: 160px;
+    height: 120px;
+  }
+  
+  .basket-fruit {
+    font-size: 1.5rem;
+  }
+  
+  .basket-info h2 {
+    font-size: 1.5rem;
+  }
+  
+  .basket-info p {
+    font-size: 1rem;
+  }
+}
+
+/* Animation for adding fruits */
+@keyframes fruitDrop {
+  0% {
+    transform: translateY(-50px) rotate(0deg) scale(0.5);
+    opacity: 0;
+  }
+  50% {
+    transform: translateY(0) rotate(180deg) scale(1.2);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0) rotate(360deg) scale(1);
+    opacity: 1;
+  }
+}
+
+.basket-fruit.fruit-drop {
+  animation: fruitDrop 0.6s ease-out;
+}
+
+/* Shake animation for basket when items are added */
+@keyframes basketShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-3px) rotate(-1deg); }
+  75% { transform: translateX(3px) rotate(1deg); }
+}
+
+.visual-basket.shake {
+  animation: basketShake 0.5s ease-in-out;
+}
